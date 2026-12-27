@@ -15,16 +15,16 @@ done
 }
 : "${IMAGE_DIGEST:?Set IMAGE_DIGEST to the verified Docker Hub sha256 digest}"
 printf '%s' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' && [ "${#IMAGE_DIGEST}" -eq 71 ] || exit 2
-image="docker.io/dmitryklymenko/gphotos-sync-nas@$IMAGE_DIGEST"
-uid=${NAS_UID:?Set NAS_UID}
-gid=${NAS_GID:?Set NAS_GID}
+image="docker.io/dmitryklymenko/google-photos-backup-hardlinks@$IMAGE_DIGEST"
+uid=${RUN_UID:?Set RUN_UID}
+gid=${RUN_GID:?Set RUN_GID}
 for id in "$uid" "$gid"; do
     case "$id" in *[!0-9]*) exit 2;; esac
     [ "$id" -gt 0 ] || exit 2
 done
-docker=${DOCKER:-/usr/local/bin/docker}
+docker=${DOCKER:-docker}
 "$docker" image inspect "$image" >/dev/null 2>&1 || "$docker" pull "$image"
-name="gphotos-sync-$1"
+name="google-photos-backup-$1"
 set -- --rm --init --user "$uid:$gid" --shm-size=1g
 if [ -n "${CHROMIUM_SECCOMP:-}" ]; then
     echo "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849  $CHROMIUM_SECCOMP" | sha256sum -c -

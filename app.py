@@ -100,8 +100,8 @@ def sync(root, profile):
             raise ValueError(f"Missing mount: {mount}")
     directory(profile / "Default")
     flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
-    with open(profile / ".nas-sync.lock", "a", opener=lambda p, _: os.open(p, flags, 0o600)) as account, \
-         open(root / ".nas-sync.lock", "a", opener=lambda p, _: os.open(p, flags, 0o600)) as backup:
+    with open(profile / ".google-photos-backup.lock", "a", opener=lambda p, _: os.open(p, flags, 0o600)) as account, \
+         open(root / ".google-photos-backup.lock", "a", opener=lambda p, _: os.open(p, flags, 0o600)) as backup:
         for handle in (account, backup):
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         raw = child(root, RAW)

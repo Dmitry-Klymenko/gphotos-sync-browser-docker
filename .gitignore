@@ -2,6 +2,7 @@
 !/.gitignore
 !/.dockerignore
 !/Dockerfile
+!/run-backup.sh
 !/app.py
 !/test_app.py
 !/README.md

@@ -1,86 +1,125 @@
-# gphotos-sync-nas
+# Google Photos Backup with Hard Links
 
-Experimental one-shot Google Photos backup for Linux AMD64. No production
-migration has been performed. A passing offline build does not establish
-compatibility with a real account, the NAS kernel or an existing Chrome profile.
+Download Google Photos to a Linux machine and browse the files by year and month.
+The downloader keeps its working layout. A second directory gives file managers,
+photo viewers and media servers a predictable calendar view without storing
+the media twice.
 
-## Behaviour
+For example, a photo dated 15 January 2024 appears as
+`photos/2024/01/IMG_1234.JPG`. That name and the download under
+`gphotos_objects/` point to the same file. A different photo with the same
+name gets `IMG_1234 (2).JPG`.
 
-Run one job per account from an external scheduler. Mount one writable backup
-root and a separate writable, authenticated Chromium profile containing Default.
-Locks on both mounts reject overlapping jobs using this wrapper. They do not
-coordinate with other software. Never share a live profile with another process.
+**Experimental · Linux x86-64 · Docker.** Each invocation runs once and exits.
+This project uses [spraot/gphotos-cdp](https://github.com/spraot/gphotos-cdp)
+to access Google Photos through Chromium. Changes to Google Photos or an
+expired login can interrupt downloads. Offline CI does not test a live account.
 
-The downloader stores originals under gphotos_objects. The hook uses local
-mtime to create photos/YYYY/MM hard links. Both trees must be on one filesystem.
-A name collision adds (2), (3), etc. An existing link at the chosen path is
-reused. ExifTool attempts to set missing or more than 24 hours out-of-sync
-DateTimeOriginal values except on AVI files. This modifies the downloaded file
-and all its hard links. It is not a byte-for-byte archive.
+## Before you start
 
-After a successful run, audit reports single-link files without deleting them.
-A link count cannot establish provenance. The downloader's -removed option
-writes a report. Review logs for metadata warnings and per-item failures.
-The wrapper returns the final downloader process status. Defaults are three
-workers, three total attempts and a 60-second delay. Set TZ explicitly before
-testing month boundaries. The default is UTC.
+- Use one dedicated, signed-in Chromium profile per account. Authentication
+  is external. Prepare the profile with a compatible Chromium installation,
+  sign in to Google Photos, close Chromium completely and use the profile
+  root containing `Default/`. Session portability depends on the browser and
+  credential store. Never share a running profile or commit cookies or logs.
+- Choose an empty backup directory on a filesystem that supports hard links.
+  The two subdirectories must stay on the same filesystem. Both the profile
+  and backup directory must be writable by the non-root user running the job.
+- **Hard links are two names for the same data.** Editing either changes both.
+  Removing one name leaves the other. Keep a separate independent backup.
+  ExifTool may modify downloaded files in place when DateTimeOriginal is missing
+  or differs from the modification time by more than 24 hours. AVI files skip
+  this step. Use another method if you require byte-for-byte originals.
 
-## Offline verification
+## Try it with Docker Compose
 
-Run from the project root with Python 3.9+ and ExifTool installed.
+From a checkout of this repository, build the image and run an offline browser
+check before giving it access to any account. Use a non-root shell.
 
 ```sh
-python3 -B -m unittest -v test_app
-docker buildx build --platform linux/amd64 --load -t gphotos-sync-nas:test .
-docker run --rm --network none -w /tmp -e PYTHONPATH=/app \
-  -v "$PWD/test_app.py:/tmp/test_app.py:ro" --entrypoint python3 \
-  gphotos-sync-nas:test -B -m unittest -v test_app
+export IMAGE=google-photos-backup-hardlinks:local
+docker buildx build --platform linux/amd64 --load -t "$IMAGE" .
+export RUN_UID="$(id -u)" RUN_GID="$(id -g)" TZ=UTC
+
+docker run --rm --network none --init --shm-size=1g \
+  --user "$RUN_UID:$RUN_GID" --entrypoint timeout "$IMAGE" \
+  30 chromium --headless --disable-gpu --user-data-dir=/tmp/browser --dump-dom about:blank
 ```
 
-Apple Silicon emulation is only a preliminary check. GitHub Actions verifies
-the native x86_64 runner and image architecture, runs offline tests and starts
-headless Chromium. Dispatch AMD64 container on main to publish the same tested
-image to ghcr.io/<lowercase-owner>/gphotos-sync-nas:sha-<commit>. Record the
-push digest. No ARM64 image or floating latest tag is produced.
+Expect an HTML document. If namespace creation fails, stop here. CI uses a
+[checksum-pinned Playwright seccomp profile](https://github.com/microsoft/playwright/blob/v1.56.1/utils/docker/seccomp_profile.json)
+for its offline browser test. Compose uses host defaults. Review the host's
+sandbox support before proceeding. Keep Chromium sandboxing enabled.
 
-## Isolated evaluation
-
-Use compose.example.yaml only with disposable data. Set IMAGE to the published
-image by digest, NAS_UID and NAS_GID to a non-root account with write access,
-TEST_PROFILE to a separate pre-authenticated Chromium profile, TEST_BACKUP to
-an empty directory, and TZ to the intended IANA timezone. Keep these settings
-and all authentication data outside this checkout. Authentication setup and
-cron are not included. Do not mount existing production paths.
+Replace the example paths with absolute directories outside the checkout.
+Use a small test account first. Set `TZ` to the timezone you want for month
+boundaries. The organiser uses the downloaded file's modification time.
 
 ```sh
+export TEST_PROFILE=/path/to/dedicated-chromium-profile
+export TEST_BACKUP=/path/to/empty-backup
 docker compose -f compose.example.yaml config -q
 docker compose -f compose.example.yaml run --rm sync
 docker compose -f compose.example.yaml run --rm sync audit
 ```
 
-Check a small test account twice for duplicates, EXIF dates, download counts
-and matching device/inode numbers. Check browser sandbox compatibility on the
-target before considering migration. This uses Debian Chromium instead of
-Google Chrome, runs without privileged mode and does not remove browser locks.
-The default Docker security profile blocked Chromium namespace creation on
-the GitHub runner. Only the offline browser smoke test uses the
-[Playwright v1.56.1 seccomp profile](https://github.com/microsoft/playwright/blob/v1.56.1/utils/docker/seccomp_profile.json)
-verified by SHA-256 in the workflow. It allows clone, setns and unshare.
-The Compose example retains the host defaults. Check compatibility before
-mounting an authenticated profile. If Chromium cannot start, stop evaluation
-and inspect its diagnostics. Do not disable the browser sandbox.
-Keep the current deployment unchanged pending separate migration approval.
+Repeat the sync using the same directories. Check the download count, dates
+and any warnings. On Linux, `find "$TEST_BACKUP/gphotos_objects" -samefile
+"$TEST_BACKUP/photos/2024/01/IMG_1234.JPG"` finds the corresponding download
+after you substitute a real filename.
 
-## Attribution
+## Schedule and monitor
 
-The original wrapper and tests in this project are MIT licensed. The design
-was informed by [spraot/gphotos-sync](https://github.com/spraot/gphotos-sync),
-which credits [JakeWharton/docker-gphotos-sync](https://github.com/JakeWharton/docker-gphotos-sync),
-and the operator's NAS hard-link workflow. No upstream shell scripts or
-production settings are bundled.
+Schedule the Compose sync command with the same working directory and
+environment. Use separate profile and backup roots for each account. The
+wrapper locks both directories for the duration of a sync. These locks only
+coordinate jobs using this wrapper. The example uses three workers, three
+total attempts and a 60-second delay between failed attempts.
 
-The image builds [spraot/gphotos-cdp](https://github.com/spraot/gphotos-cdp/tree/c317540df771ee72c01c72d1f714ba742696b435)
-at the linked revision under Apache-2.0. Its licence and Go module inventory
-are installed under /usr/share/doc/gphotos-cdp. Debian, Chromium, ExifTool
-and other dependencies retain their respective licences. The project MIT
-licence covers only this project's original work.
+The exit status reflects the final downloader attempt unless the wrapper
+itself fails. Inspect logs for individual failures. After a successful download,
+the audit reports files in the calendar view with a single hard link.
+It never deletes them. A link count alone cannot prove which file was removed.
+
+## Images and testing
+
+[GitHub Actions](https://github.com/Dmitry-Klymenko/google-photos-backup-hardlinks/actions/workflows/amd64.yml) builds on AMD64, runs
+the tests offline and starts Chromium. A manual run on `main` publishes the
+tested image to GHCR. Maintainers can select Docker Hub publication with
+the repository secret `DOCKERHUB_TOKEN`. The workflow checks the anonymous
+pull and records the digest in its summary. Tags use `sha-<commit>`.
+
+For an existing backup tree, [run-backup.sh](run-backup.sh) accepts an
+account label and two absolute paths. It pins the Docker Hub image by digest.
+Set `IMAGE_DIGEST` to the full `sha256:…` value from a successful Docker Hub
+run and export `RUN_UID`, `RUN_GID` and `TZ` as above. The first invocation
+checks Chromium without mounting the profile or backup. Run the second only
+after the first succeeds. An optional `CHROMIUM_SECCOMP` path must match
+the checksum pinned in the script.
+
+```sh
+PREFLIGHT_ONLY=1 sh run-backup.sh example "$TEST_PROFILE" "$TEST_BACKUP"
+sh run-backup.sh example "$TEST_PROFILE" "$TEST_BACKUP"
+```
+
+Run the local tests with Python 3.9+ and ExifTool installed.
+
+```sh
+python3 -B -m unittest -v test_app
+```
+
+## Credits and licence
+
+- **[spraot/gphotos-sync](https://github.com/spraot/gphotos-sync)** is the
+  original Docker project that inspired this implementation, including the
+  post-download hook and EXIF handling. This repository implements its own
+  Python wrapper, hard-link organiser and audit.
+- **[spraot/gphotos-cdp](https://github.com/spraot/gphotos-cdp/tree/c317540df771ee72c01c72d1f714ba742696b435)**
+  performs the actual Google Photos downloads. The image includes the pinned
+  downloader's Apache-2.0 licence and Go module inventory under
+  `/usr/share/doc/gphotos-cdp/`.
+- **[Jake Wharton's docker-gphotos-sync](https://github.com/JakeWharton/docker-gphotos-sync)**
+  is the earlier project credited by spraot.
+
+The [MIT licence](LICENSE) applies to this project's original work. Chromium,
+Debian, ExifTool and other dependencies retain their own licences.

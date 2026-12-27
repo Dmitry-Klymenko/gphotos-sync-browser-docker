@@ -1,8 +1,8 @@
 services:
   sync:
-    image: ${IMAGE:?Set a tested GHCR image digest}
+    image: ${IMAGE:?Set an image reference}
     platform: linux/amd64
-    user: "${NAS_UID:?Set NAS_UID}:${NAS_GID:?Set NAS_GID}"
+    user: "${RUN_UID:?Set RUN_UID}:${RUN_GID:?Set RUN_GID}"
     init: true
     shm_size: 1gb
     environment:
@@ -17,7 +17,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ${TEST_BACKUP:?Use an empty test directory}
+        source: ${TEST_BACKUP:?Use a dedicated backup directory}
         target: /backup
         bind:
           create_host_path: false
