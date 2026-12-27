@@ -1,0 +1,23 @@
+services:
+  sync:
+    image: ${IMAGE:?Set a tested GHCR image digest}
+    platform: linux/amd64
+    user: "${NAS_UID:?Set NAS_UID}:${NAS_GID:?Set NAS_GID}"
+    init: true
+    shm_size: 1gb
+    environment:
+      TZ: ${TZ:-UTC}
+      WORKER_COUNT: "3"
+      SYNC_MAX_RETRIES: "3"
+      SYNC_RETRY_BACKOFF: "60"
+    volumes:
+      - type: bind
+        source: ${TEST_PROFILE:?Use a disposable authenticated Chromium profile}
+        target: /profile
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TEST_BACKUP:?Use an empty test directory}
+        target: /backup
+        bind:
+          create_host_path: false
