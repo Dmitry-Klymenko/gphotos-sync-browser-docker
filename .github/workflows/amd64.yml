@@ -56,13 +56,13 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
       - name: Publish the tested image to Docker Hub
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.dockerhub && github.repository == 'Dmitry-Klymenko/google-photos-backup-hardlinks'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.dockerhub && github.repository == 'Dmitry-Klymenko/gphotos-sync-browser-docker'
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
           : "${DOCKERHUB_TOKEN:?Configure the Docker Hub repository secret}"
-          repo=docker.io/dmitryklymenko/google-photos-backup-hardlinks
+          repo=docker.io/dmitryklymenko/gphotos-sync-browser-docker
           tag="$repo:sha-$GITHUB_SHA"
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT

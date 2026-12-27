@@ -1,6 +1,8 @@
-# Google Photos Backup with Hard Links
+# Google Photos Browser Sync for Docker
 
-Download Google Photos to a Linux machine and browse the files by year and month.
+Back up Google Photos through a signed-in Chromium browser running in Docker.
+Run it on demand or on a schedule, then browse the downloads by year and month.
+Sync is one-way. Local edits are never uploaded to Google Photos.
 The downloader keeps its working layout. A second directory gives file managers,
 photo viewers and media servers a predictable calendar view without storing
 the media twice.
@@ -37,7 +39,7 @@ From a checkout of this repository, build the image and run an offline browser
 check before giving it access to any account. Use a non-root shell.
 
 ```sh
-export IMAGE=google-photos-backup-hardlinks:local
+export IMAGE=gphotos-sync-browser-docker:local
 docker buildx build --platform linux/amd64 --load -t "$IMAGE" .
 export RUN_UID="$(id -u)" RUN_GID="$(id -g)" TZ=UTC
 
@@ -68,6 +70,26 @@ and any warnings. On Linux, `find "$TEST_BACKUP/gphotos_objects" -samefile
 "$TEST_BACKUP/photos/2024/01/IMG_1234.JPG"` finds the corresponding download
 after you substitute a real filename.
 
+## Synology Container Manager
+
+The original browser-based workflow has run on Synology. This independent
+image has passed offline Linux AMD64 tests. **Live sync with this image on
+Synology remains unverified.** Compatibility depends on the CPU, kernel,
+container security profile and Chromium login.
+
+1. Use an x86-64 model with Container Manager. Run the offline Chromium
+   check above on the target host before attaching any private data.
+2. Prepare a separate profile and an empty test folder. Grant a non-root
+   account write access to both. Keep the two backup subdirectories inside
+   the same shared folder so hard links can work.
+3. Adapt the Compose example using the host's absolute paths and numeric
+   user and group IDs. Keep those settings private. See Synology's
+   [Container Manager project guide](https://kb.synology.com/en-global/DSM/help/ContainerManager/docker_project)
+   for working with Compose projects.
+4. Run the test twice and check the results before scheduling it in DSM
+   Task Scheduler. Use a one-shot task with an explicit working directory,
+   environment and writable log directory. A successful job exits normally.
+
 ## Schedule and monitor
 
 Schedule the Compose sync command with the same working directory and
@@ -83,7 +105,7 @@ It never deletes them. A link count alone cannot prove which file was removed.
 
 ## Images and testing
 
-[GitHub Actions](https://github.com/Dmitry-Klymenko/google-photos-backup-hardlinks/actions/workflows/amd64.yml) builds on AMD64, runs
+[GitHub Actions](https://github.com/Dmitry-Klymenko/gphotos-sync-browser-docker/actions/workflows/amd64.yml) builds on AMD64, runs
 the tests offline and starts Chromium. A manual run on `main` publishes the
 tested image to GHCR. Maintainers can select Docker Hub publication with
 the repository secret `DOCKERHUB_TOKEN`. The workflow checks the anonymous

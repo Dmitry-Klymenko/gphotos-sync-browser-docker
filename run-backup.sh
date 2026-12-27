@@ -15,7 +15,7 @@ done
 }
 : "${IMAGE_DIGEST:?Set IMAGE_DIGEST to the verified Docker Hub sha256 digest}"
 printf '%s' "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' && [ "${#IMAGE_DIGEST}" -eq 71 ] || exit 2
-image="docker.io/dmitryklymenko/google-photos-backup-hardlinks@$IMAGE_DIGEST"
+image="docker.io/dmitryklymenko/gphotos-sync-browser-docker@$IMAGE_DIGEST"
 uid=${RUN_UID:?Set RUN_UID}
 gid=${RUN_GID:?Set RUN_GID}
 for id in "$uid" "$gid"; do
