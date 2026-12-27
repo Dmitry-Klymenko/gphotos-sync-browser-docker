@@ -62,7 +62,13 @@ Check a small test account twice for duplicates, EXIF dates, download counts
 and matching device/inode numbers. Check browser sandbox compatibility on the
 target before considering migration. This uses Debian Chromium instead of
 Google Chrome, runs without privileged mode and does not remove browser locks.
-If Chromium cannot start, stop evaluation and inspect its diagnostics.
+The default Docker security profile blocked Chromium namespace creation on
+the GitHub runner. Only the offline browser smoke test uses the
+[Playwright v1.56.1 seccomp profile](https://github.com/microsoft/playwright/blob/v1.56.1/utils/docker/seccomp_profile.json)
+verified by SHA-256 in the workflow. It allows clone, setns and unshare.
+The Compose example retains the host defaults. Check compatibility before
+mounting an authenticated profile. If Chromium cannot start, stop evaluation
+and inspect its diagnostics. Do not disable the browser sandbox.
 Keep the current deployment unchanged pending separate migration approval.
 
 ## Attribution
