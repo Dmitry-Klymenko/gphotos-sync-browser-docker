@@ -37,7 +37,9 @@ jobs:
           '
           docker run --rm --network none -w /tmp -e PYTHONPATH=/app \
             -v "$PWD/test_app.py:/tmp/test_app.py:ro" --entrypoint python3 "$IMAGE" -B -m unittest -v test_app
-          docker run --rm --network none --shm-size=1g --entrypoint timeout "$IMAGE" \
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/microsoft/playwright/v1.56.1/utils/docker/seccomp_profile.json -o "$RUNNER_TEMP/chromium.json"
+          echo "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849  $RUNNER_TEMP/chromium.json" | sha256sum -c -
+          docker run --rm --network none --security-opt "seccomp=$RUNNER_TEMP/chromium.json" --shm-size=1g --entrypoint timeout "$IMAGE" \
             30 chromium --headless --disable-gpu --user-data-dir=/tmp/browser --dump-dom about:blank | grep -q '<html'
       - name: Publish tested image
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
