@@ -1,0 +1,12 @@
+*
+!/.gitignore
+!/.dockerignore
+!/Dockerfile
+!/app.py
+!/test_app.py
+!/README.md
+!/LICENSE
+!/compose.example.yaml
+!/.github/
+!/.github/workflows/
+!/.github/workflows/amd64.yml
